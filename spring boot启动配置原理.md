@@ -51,7 +51,7 @@ public SpringApplication(ResourceLoader resourceLoader, Class<?>... primarySourc
     }
 ```
 
-### 运行run方法
+### 2. 运行run方法
 
 ```java
 public ConfigurableApplicationContext run(String... args) {
@@ -108,6 +108,113 @@ public ConfigurableApplicationContext run(String... args) {
       handleRunFailure(context, listeners, analyzers, ex);
       throw new IllegalStateException(ex);
    }
+}
+```
+
+### 3. 事件监听机制
+
+#### 配置在META-INF/spring.factories
+
+**ApplicationContextInitializer**
+
+```java
+// 测试自定义 ApplicationContextInitializer
+public class HelloApplicationContextInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
+    @Override
+    public void initialize(ConfigurableApplicationContext applicationContext) {
+        System.out.println("ApplicationContextInitializer...initialize..."+applicationContext);
+    }
+}
+
+```
+
+**SpringApplicationRunListener**
+
+```java
+public class HelloSpringApplicationRunListener implements SpringApplicationRunListener {
+
+  // 这个有参构造必须有，否则回抛出错误 - NoSuchMethodException
+ /** Caused by: java.lang.NoSuchMethodException: 	  com.sunwj.webstart.listener.HelloSpringApplicationRunListener.<init>(org.springframework.boot.SpringApplication, [Ljava.lang.String;)
+	at java.lang.Class.getConstructor0(Class.java:3082)
+	at java.lang.Class.getDeclaredConstructor(Class.java:2178)
+	at org.springframework.boot.SpringApplication.createSpringFactoriesInstances(SpringApplication.java:440)
+	... 6 more
+	*/
+  
+    public HelloSpringApplicationRunListener(SpringApplication application, String[] args){}
+
+
+
+    @Override
+    public void starting() {
+        System.out.println("========SpringApplicationRunListener========starting=======");
+    }
+
+    @Override
+    public void environmentPrepared(ConfigurableEnvironment environment) {
+        System.out.println("========SpringApplicationRunListener========environmentPrepared=======");
+    }
+
+    @Override
+    public void contextPrepared(ConfigurableApplicationContext context) {
+        System.out.println("========SpringApplicationRunListener========contextPrepared=======");
+    }
+
+    @Override
+    public void contextLoaded(ConfigurableApplicationContext context) {
+        System.out.println("========SpringApplicationRunListener========contextLoaded=======");
+    }
+
+    @Override
+    public void started(ConfigurableApplicationContext context) {
+        System.out.println("========SpringApplicationRunListener========started=======");
+    }
+
+    @Override
+    public void running(ConfigurableApplicationContext context) {
+        System.out.println("========SpringApplicationRunListener========running=======");
+    }
+
+    @Override
+    public void failed(ConfigurableApplicationContext context, Throwable exception) {
+        System.out.println("========SpringApplicationRunListener========failed=======");
+    }
+}
+```
+
+**配置文件 META-INF/spring.factories**
+
+```properties
+org.springframework.context.ApplicationContextInitializer=\
+com.sunwj.webstart.listener.HelloApplicationContextInitializer
+
+org.springframework.boot.SpringApplicationRunListener=\
+com.sunwj.webstart.listener.HelloSpringApplicationRunListener 
+```
+
+#### 不需要配置文件，只需要放在IOC容器中
+
+**ApplicationRunner**
+
+```java
+@Component
+public class HelloApplicationRunner implements ApplicationRunner {
+    @Override
+    public void run(ApplicationArguments args) throws Exception {
+        System.out.println("========ApplicationRunner========run=======");
+    }
+}
+```
+
+**CommandLineRunner**
+
+```java
+@Component
+public class HelloCommandLineRunner implements CommandLineRunner {
+    @Override
+    public void run(String... args) throws Exception {
+        System.out.println("========CommandLineRunner========run======="+ Arrays.asList(args));
+    }
 }
 ```
 
