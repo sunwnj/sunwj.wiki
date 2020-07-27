@@ -95,14 +95,18 @@ GC是垃圾收集的意思，Java提供的GC功能可以自动监测对象是否
     }  
    ```
 
-   ​
+   
 
 ## 方法区的垃圾回收
 
 #### 方法区的垃圾回收主要是两部分内容：
 
-1. **废弃常量：**以字面量回收为例，如果一个字符串”abc“已经进入常量池，但是当前系统没有任何一个String对象引用了叫做"abc"的字面量。那么，如果发生垃圾回收并且有必要时，"abc"就会被系统移除常量池。**常量池中的其他类（接口）、方法、字段的符号引用也与此类似**。
+1. **废弃常量：**
+
+   ​	以字面量回收为例，如果一个字符串”abc“已经进入常量池，但是当前系统没有任何一个String对象引用了叫做"abc"的字面量。那么，如果发生垃圾回收并且有必要时，"abc"就会被系统移除常量池。**常量池中的其他类（接口）、方法、字段的符号引用也与此类似**。
+
 2. **无用的类：**
+
    - 该类的所有实例都已经被回收，即java堆中不存在该类的任何实例
    - 加载该类的ClassLoader已经被回收
    - 该类对应的jav.lang.Class对象没有在任何地方被引用，无法在任何地方通过反射访问该类的方法
@@ -127,11 +131,11 @@ GC是垃圾收集的意思，Java提供的GC功能可以自动监测对象是否
 
 不同虚拟机所提供的垃圾收集器可能会有很大差别，HotSpot所包含的收集器：
 
-**Young generation:**Serial , ParNew , ParallelScavenge
+**Young generation:**  Serial , ParNew , ParallelScavenge
 
-**Tenured generation:**CMS , Serial Old(MSC) , Parallel Old
+**Tenured generation:**  CMS , Serial Old(MSC) , Parallel Old
 
-**查看JVM默认使用的垃圾收集器**
+**查看JVM默认使用的垃圾收集器 **
 
 cmd执行命令：
 
