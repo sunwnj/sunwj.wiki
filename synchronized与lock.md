@@ -1,3 +1,9 @@
+
+
+
+
+
+
 # synchronized底层原理
 
 由于多个线程访问的资源（对象，变量，文件等）是共享、可变的，所以需要采用同步机制来协同对对象可变状态的访问。保证资源访问时的**有序性、原子性、可见性**。
@@ -34,7 +40,7 @@
 
 每 new 一个对象，就会匹配生成一个Monitor。
 
-**synchronized 编译生成两个指令：monitorenter 和 monitorexit。**需要执行的逻辑代码就在这两个指令中间。
+**synchronized 编译生成两个指令：monitorenter 和 monitorexit。** 需要执行的逻辑代码就在这两个指令中间。
 
 首先 Object 进入 Monitor 来获取锁，如果线程没有进入Monitor 就会被阻塞在 SynchronizedQueue 队列中。
 
@@ -119,4 +125,226 @@ synchronized用的锁就是存在对象头里的，HotSpot虚拟机的对象头�
 ![](E:\Git\gitRspostory\sunwj.wiki\对象布局.png)
 
 # synchronized与lock的区别
+
+### 区别对比
+
+| 类别     | synchronized                                                 | lock                                                         |
+| :------- | :----------------------------------------------------------- | ------------------------------------------------------------ |
+| 存在层次 | Java 的一个关键字，是JVM层面的                               | 是api层面，一个接口                                          |
+| 锁的释放 | 1. 已获取锁的线程执行完同步代码，释放锁；2. 线程执行发生异常，jvm让线程释放锁 | 必须在finally{} 中释放锁，否则会造成死锁                     |
+| 锁的获取 | **假设A线程获取锁，B线程等待。如果A线程阻塞，B线程会一直等待** | 分情况而定，lock有多个锁获取的方式，线程可以不用等待也可以一直等待 |
+| 锁的状态 | 无法判断                                                     | 可以判断 -- **tryLock()**                                    |
+| 锁的类型 | 可重入，不可中断，非公平，悲观                               | 可重入，可中断，可公平，乐观                                 |
+| 性能     | 少量同步性能较优                                             | 大量同步性能较优                                             |
+
+**其他**
+
+- 对于ReentrantLock可以通过构造函数指定是否为公平锁，默认是非公平锁。非公平锁的优点在于吞吐量比公平锁大
+- ReentrantLock对象可以绑定多个条件（多个Condition对象），只需要多次调用newCondition()方法即可；synchronized对象的wait/notify可以实现一个隐含的条件，如果要关联多个条件时，就需要额外的添加锁。
+- synchronized的优势在于它是jvm层实现的，这意味着不但可以通过一些监控工具监控synchronized的锁定，而且在代码执行出现异常时，jvm会自动释放锁定；Lock时通过代码实现的，要保证锁被释放就必须将unLock()方法放入finally{}中。
+
+**应用场景：**
+
+在资源竞争不是很激烈的情况下，synchronized的性能要优于ReentrantLock；
+
+在资源竞争很激烈的情况下，synchronized的性能会下降几十倍，但是ReentrantLock的性能可以维持正常。
+
+### Lock 详解
+
+```java
+public interface Lock {
+   /**
+    * Acquires the lock.
+    * 如果获取锁立即返回，否则线程休眠直到获取锁
+    */
+   void lock();
+ 
+   /**
+    * Acquires the lock unless the current thread is
+    * {@linkplain Thread#interrupt interrupted}.
+    * 如果获取锁立即返回，否线程休眠直到获取锁或者当前线程被别的线程中断
+    */
+   void lockInterruptibly() throws InterruptedException;
+ 
+   /**
+    * Acquires the lock only if it is free at the time of invocation.
+    * 如果获取锁立即返回true，否则返回false
+    */
+   boolean tryLock();
+ 
+   /**
+    * Acquires the lock if it is free within the given waiting time and the
+    * current thread has not been {@linkplain Thread#interrupt interrupted}.
+    * 如果获取锁立即返回true，否则等待time时间，期间如果获取锁立即返回true，否则返回false
+    */
+   boolean tryLock(long time, TimeUnit unit) throws InterruptedException;
+ 
+   /**
+    * Releases the lock.
+    * 释放锁
+    */
+   void unlock();
+ 
+}
+```
+
+**实现案例：**
+
+```java
+/**
+ * lock()
+ */
+public class LockTest {
+    private Lock lock = new ReentrantLock();
+
+    private void method(Thread thread) {
+        lock.lock();
+        try {
+            System.out.println(thread.getName() + " has gotten the lock!");
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            System.out.println(thread.getName() + " has unlocked the lock!");
+            lock.unlock();
+        }
+    }
+
+    public static void main(String[] args) {
+        final LockTest test = new LockTest();
+
+        Thread t1 = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                test.method(Thread.currentThread());
+            }
+        }, "t1");
+        Thread t2 = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                test.method(Thread.currentThread());
+            }
+        }, "t2");
+        t1.start();
+        t2.start();
+    }
+
+}
+// 运行结果
+t1 has gotten the lock!
+t1 has unlocked the lock!
+t2 has gotten the lock!
+t2 has unlocked the lock!
+```
+
+```java
+/**
+ * tryLock()
+ */
+public class LockTest {
+    private Lock lock = new ReentrantLock();
+
+    private void method(Thread thread) {
+        /*lock.lock();
+        try {
+            System.out.println(thread.getName() + " has gotten the lock!");
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            System.out.println(thread.getName() + " has unlocked the lock!");
+            lock.unlock();
+        }*/
+        if (lock.tryLock()) {
+            lock.lock();
+            try {
+                System.out.println(thread.getName() + " has gotten the lock!");
+            } catch (Exception e) {
+                e.printStackTrace();
+            } finally {
+                System.out.println(thread.getName() + " has unlocked the lock!");
+                lock.unlock();
+            }
+        } else {
+            System.out.println("I'm "+thread.getName()+". Someone has gotten the lock!");
+        }
+    }
+
+    public static void main(String[] args) {
+        LockTest test = new LockTest();
+
+        Thread t1 = new Thread(() -> test.method(Thread.currentThread()), "t1");
+        Thread t2 = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                test.method(Thread.currentThread());
+            }
+        }, "t2");
+        t1.start();
+        t2.start();
+    }
+}
+// 运行结果
+t1 has gotten the lock!
+t1 has unlocked the lock!
+I'm t2. Someone has gotten the lock!
+```
+
+**ReentrantLock关于公平锁的定义：**
+
+```java
+/**
+ * Sync object for non-fair locks
+ */
+static final class NonfairSync extends Sync {
+    private static final long serialVersionUID = 7316153563782823691L;
+    /**
+     * Performs lock.  Try immediate barge, backing up to normal
+     * acquire on failure.
+     */
+    final void lock() {
+        if (compareAndSetState(0, 1))
+            setExclusiveOwnerThread(Thread.currentThread());
+        else
+            acquire(1);
+    }
+
+    protected final boolean tryAcquire(int acquires) {
+        return nonfairTryAcquire(acquires);
+    }
+}
+
+/**
+ * Sync object for fair locks
+ */
+static final class FairSync extends Sync {
+    private static final long serialVersionUID = -3000897897090466540L;
+
+    final void lock() {
+        acquire(1);
+    }
+
+    /**
+     * Fair version of tryAcquire.  Don't grant access unless
+     * recursive call or no waiters or is first.
+     */
+    protected final boolean tryAcquire(int acquires) {
+        final Thread current = Thread.currentThread();
+        int c = getState();
+        if (c == 0) {
+            if (!hasQueuedPredecessors() &&
+                compareAndSetState(0, acquires)) {
+                setExclusiveOwnerThread(current);
+                return true;
+            }
+        }
+        else if (current == getExclusiveOwnerThread()) {
+            int nextc = c + acquires;
+            if (nextc < 0)
+                throw new Error("Maximum lock count exceeded");
+            setState(nextc);
+            return true;
+        }
+        return false;
+    }
+}
+```
 
